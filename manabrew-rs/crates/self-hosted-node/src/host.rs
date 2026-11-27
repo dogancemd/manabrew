@@ -1836,7 +1836,8 @@ fn is_commander_variant(format: GameFormat) -> bool {
         | GameFormat::Pauper
         | GameFormat::Premodern
         | GameFormat::Draft
-        | GameFormat::Sealed => false,
+        | GameFormat::Sealed
+        | GameFormat::Jumpstart => false,
     }
 }
 
@@ -1857,7 +1858,8 @@ fn java_game_variant(format: GameFormat) -> &'static str {
         | GameFormat::Pauper
         | GameFormat::Premodern
         | GameFormat::Draft
-        | GameFormat::Sealed => "Constructed",
+        | GameFormat::Sealed
+        | GameFormat::Jumpstart => "Constructed",
     }
 }
 

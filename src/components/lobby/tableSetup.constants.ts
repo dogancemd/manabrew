@@ -74,6 +74,11 @@ export const FORMATS: {
     label: "Sealed",
     description: "Play with saved sealed decks. Open new pools in offline play.",
   },
+  {
+    value: "Jumpstart",
+    label: "Jumpstart",
+    description: "Pick two 20-card themed packs in the lobby and shuffle up.",
+  },
 ];
 export const PLAYER_OPTIONS_MATCH = [2, 3, 4] as const;
 export const defaultMatchPlayers = (format: GameFormat) =>

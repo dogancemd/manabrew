@@ -339,6 +339,22 @@ export const GAME_FORMATS: GameFormat[] = [
     },
     bannedCards: [],
   },
+  {
+    id: "jumpstart",
+    name: "Jumpstart",
+    shortName: "JMP",
+    description: `40+ cards from two themed packs, no copy limit, 20 life`,
+    badgeColor: "emerald",
+    deckRules: {
+      minDeckSize: 40,
+      maxDeckSize: null,
+      maxCopies: Infinity,
+      sideboardMax: Infinity,
+      startingLife: 20,
+      requiresCommander: false,
+    },
+    bannedCards: [],
+  },
 ];
 export interface DeckValidation {
   legal: boolean;
@@ -673,7 +689,7 @@ export function validateDeckSections(
   }
   const attractions = deck.attractions ?? [];
   if (attractions.length > 0) {
-    const limited = format.id === "draft" || format.id === "sealed";
+    const limited = format.id === "draft" || format.id === "sealed" || format.id === "jumpstart";
     const minAttractions = limited ? 3 : 10;
     if (attractions.length < minAttractions) {
       errors.push(

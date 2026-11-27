@@ -16,6 +16,7 @@ const SELECTABLE_FORMATS: GameFormat[] = [
   "Oathbreaker",
   "Draft",
   "Sealed",
+  "Jumpstart",
 ];
 const PICKER_FORMATS = GAME_FORMATS.filter((f) =>
   SELECTABLE_FORMATS.some((s) => s.toLowerCase() === f.id),

@@ -1,12 +1,18 @@
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { GAME_FORMATS } from "@/lib/formats";
 import { FormatBadge } from "@/components/game/FormatBadge";
+import { JumpstartPackPicker } from "@/components/limited/JumpstartPackPicker";
+import { useLimitedStore } from "@/stores/useLimitedStore";
+import { buildJumpstartDeck } from "@/lib/jumpstart.utils";
 import { cn } from "@/lib/utils";
 import { Loader2, Shuffle, Swords } from "lucide-react";
 import type { Deck } from "@/protocol/deck";
 import type { EngineKind, PlayerDeckInfo } from "@/protocol";
+import type { JumpstartPackSelection } from "@/types/limited";
 import { useDeckSelection } from "./useDeckSelection";
 import { DeckSelectionList } from "./DeckSelectionList";
 import { DeckSelectionCommander } from "./DeckSelectionCommander";
@@ -55,6 +61,10 @@ export function CreateGameDialog({
     onStart,
   });
   const isLobbyMode = mode === "lobby";
+  const openJumpstartPacks = useLimitedStore((s) => s.openJumpstartPacks);
+  const [jumpstartTab, setJumpstartTab] = useState<"packs" | "saved">("packs");
+  const [openingJumpstart, setOpeningJumpstart] = useState(false);
+  const [jumpstartBusyLabel, setJumpstartBusyLabel] = useState("Opening packs…");
   const {
     selectedFormat,
     setSelectedFormat,
@@ -68,6 +78,47 @@ export function CreateGameDialog({
     handleOpenChange,
     invalidateHubSelection,
   } = model;
+  const isJumpstart = selectedFormat.id === "jumpstart";
+
+  useEffect(() => {
+    if (open && isJumpstart) {
+      setJumpstartTab("packs");
+    }
+  }, [open, isJumpstart]);
+
+  const handleJumpstartComplete = useCallback(
+    async ({
+      setCode,
+      selections,
+      allowedThemes,
+    }: {
+      setCode: string;
+      selections: JumpstartPackSelection[];
+      allowedThemes?: string[];
+    }) => {
+      setOpeningJumpstart(true);
+      setJumpstartBusyLabel("Opening packs…");
+      try {
+        const result = await openJumpstartPacks({
+          setCode,
+          selections,
+          ...(allowedThemes ? { allowedThemes } : {}),
+          opponentCount: 0,
+        });
+        setJumpstartBusyLabel(`Preparing ${result.player.name}…`);
+        const deck = await buildJumpstartDeck(result.player);
+        await onStart(deck, "jumpstart", undefined, playerCount);
+        onOpenChange(false);
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      } finally {
+        setOpeningJumpstart(false);
+      }
+    },
+    [openJumpstartPacks, onStart, playerCount, onOpenChange],
+  );
+
+  const showingJumpstartPacks = isJumpstart && jumpstartTab === "packs";
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
@@ -85,19 +136,63 @@ export function CreateGameDialog({
           handleCreate();
         }}
       >
-        <div className="px-6 py-4 border-b">
-          <DialogTitle className="text-lg font-semibold">
-            {target === "bot" ? `Choose Bot Deck` : isLobbyMode ? `Choose Deck` : `New Game`}
-          </DialogTitle>
-          <p className="text-ui-body text-muted-foreground mt-0.5">
-            {rematch
-              ? "Choose your deck for the next game. Other players keep their own selections."
-              : target === "bot"
-                ? `Select the deck the AI will play in this lobby.`
-                : isLobbyMode
-                  ? `Select the deck you will play in this lobby.`
-                  : `Pick a deck and battle a random AI opponent`}
-          </p>
+        <div className="px-6 py-4 border-b flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <DialogTitle className="text-lg font-semibold">
+              {isJumpstart
+                ? target === "bot"
+                  ? "Choose Bot Jumpstart Packs"
+                  : "Choose Jumpstart Packs"
+                : target === "bot"
+                  ? `Choose Bot Deck`
+                  : isLobbyMode
+                    ? `Choose Deck`
+                    : `New Game`}
+            </DialogTitle>
+            <p className="text-ui-body text-muted-foreground mt-0.5">
+              {isJumpstart
+                ? target === "bot"
+                  ? "Pick two themed packs (or randomize) for the AI seat."
+                  : "Pick two 20-card themed packs to form your 40-card deck."
+                : rematch
+                  ? "Choose your deck for the next game. Other players keep their own selections."
+                  : target === "bot"
+                    ? `Select the deck the AI will play in this lobby.`
+                    : isLobbyMode
+                      ? `Select the deck you will play in this lobby.`
+                      : `Pick a deck and battle a random AI opponent`}
+            </p>
+          </div>
+          {isJumpstart && (
+            <div className="inline-flex rounded-md border border-border bg-muted/30 p-0.5">
+              <button
+                type="button"
+                disabled={openingJumpstart}
+                onClick={() => setJumpstartTab("packs")}
+                className={cn(
+                  "rounded px-3 py-1.5 text-ui-label font-medium transition-colors",
+                  jumpstartTab === "packs"
+                    ? "bg-selection text-selection-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Pick Packs
+              </button>
+              <button
+                type="button"
+                disabled={openingJumpstart}
+                onClick={() => setJumpstartTab("saved")}
+                className={cn(
+                  "rounded px-3 py-1.5 text-ui-label font-medium transition-colors",
+                  jumpstartTab === "saved"
+                    ? "bg-selection text-selection-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                Saved Decks
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex min-h-0 flex-col overflow-y-auto sm:flex-row sm:overflow-hidden">
@@ -189,69 +284,104 @@ export function CreateGameDialog({
           )}
 
           <div className="flex min-h-64 flex-1 flex-col sm:min-h-0">
-            {isLobbyMode && (
-              <div className="px-4 pt-3">
-                <DeckSelectionCommander model={model} />
+            {showingJumpstartPacks ? (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4 sm:p-6">
+                <JumpstartPackPicker
+                  compact
+                  busy={openingJumpstart}
+                  busyLabel={jumpstartBusyLabel}
+                  onComplete={(result) => void handleJumpstartComplete(result)}
+                />
               </div>
+            ) : (
+              <>
+                {isLobbyMode && (
+                  <div className="px-4 pt-3">
+                    <DeckSelectionCommander model={model} />
+                  </div>
+                )}
+                <DeckSelectionList model={model} />
+              </>
             )}
-            <DeckSelectionList model={model} />
           </div>
         </div>
 
         <div className="px-6 py-3 border-t flex flex-col items-stretch justify-between sm:flex-row sm:flex-wrap sm:items-center gap-4 bg-muted/10">
-          <div className="flex flex-wrap items-center gap-2 text-ui-label min-w-0">
-            {!isLobbyMode && selectedDeckEntry ? (
-              <>
-                <span className="text-muted-foreground shrink-0">Playing</span>
-                <span className="font-medium break-words">{selectedDeckEntry.name}</span>
-                <span className="text-muted-foreground shrink-0">vs</span>
-                <span className="inline-flex items-center gap-1 text-muted-foreground shrink-0">
-                  <Shuffle className="h-3 w-3" />
-                  Random AI
-                </span>
-              </>
-            ) : selectedDeckEntry ? (
-              <div className="min-w-0">
-                <span className="block break-words text-ui-label text-muted-foreground">
-                  Selected:{""}
-                  <span className="font-medium text-foreground">{selectedDeckEntry.name}</span>
-                </span>
-                {!selectedDeckValidation.legal && (
-                  <span className="block break-words text-ui-meta text-warning">
-                    {selectedDeckValidation.errors[0] ??
-                      `This deck is not legal in the room format.`}
+          {showingJumpstartPacks ? (
+            <>
+              <span className="text-ui-meta text-muted-foreground">
+                Your 40-card deck is assigned automatically once both packs are chosen.
+              </span>
+              <div className="flex flex-wrap justify-end gap-2 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={openingJumpstart}
+                  onClick={() => handleOpenChange(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-2 text-ui-label min-w-0">
+                {!isLobbyMode && selectedDeckEntry ? (
+                  <>
+                    <span className="text-muted-foreground shrink-0">Playing</span>
+                    <span className="font-medium break-words">{selectedDeckEntry.name}</span>
+                    <span className="text-muted-foreground shrink-0">vs</span>
+                    <span className="inline-flex items-center gap-1 text-muted-foreground shrink-0">
+                      <Shuffle className="h-3 w-3" />
+                      Random AI
+                    </span>
+                  </>
+                ) : selectedDeckEntry ? (
+                  <div className="min-w-0">
+                    <span className="block break-words text-ui-label text-muted-foreground">
+                      Selected:{""}
+                      <span className="font-medium text-foreground">{selectedDeckEntry.name}</span>
+                    </span>
+                    {!selectedDeckValidation.legal && (
+                      <span className="block break-words text-ui-meta text-warning">
+                        {selectedDeckValidation.errors[0] ??
+                          `This deck is not legal in the room format.`}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-muted-foreground italic text-ui-meta">
+                    No deck selected
                   </span>
                 )}
               </div>
-            ) : (
-              <span className="text-muted-foreground italic text-ui-meta">No deck selected</span>
-            )}
-          </div>
-          <div className="flex flex-wrap justify-end gap-2 shrink-0">
-            <Button variant="ghost" size="sm" onClick={() => handleOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => handleCreate()}
-              disabled={!isReady || starting}
-              className="gap-1.5"
-            >
-              {starting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                !isLobbyMode && <Swords className="h-3.5 w-3.5" />
-              )}
-              {starting
-                ? `Selecting\u2026`
-                : rematch
-                  ? "Ready with this deck"
-                  : isLobbyMode
-                    ? `Select Deck`
-                    : `Play`}
-            </Button>
-          </div>
+              <div className="flex flex-wrap justify-end gap-2 shrink-0">
+                <Button variant="ghost" size="sm" onClick={() => handleOpenChange(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => handleCreate()}
+                  disabled={!isReady || starting}
+                  className="gap-1.5"
+                >
+                  {starting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    !isLobbyMode && <Swords className="h-3.5 w-3.5" />
+                  )}
+                  {starting
+                    ? `Selecting\u2026`
+                    : rematch
+                      ? "Ready with this deck"
+                      : isLobbyMode
+                        ? `Select Deck`
+                        : `Play`}
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>

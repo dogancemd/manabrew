@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Check, Layers3, PackageOpen, Users } from "lucide-react";
+import { Check, Layers3, PackageOpen, Sparkles, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -31,6 +31,12 @@ const MODES: { value: LimitedSetupMode; title: string; description: string; icon
     title: "Winston",
     description: "Draft three shared piles against one AI. Basic lands are excluded.",
     icon: Layers3,
+  },
+  {
+    value: "jumpstart",
+    title: "Jumpstart",
+    description: "Combine two 20-card themed packs into a ready-to-play 40-card deck against AI.",
+    icon: Sparkles,
   },
 ];
 

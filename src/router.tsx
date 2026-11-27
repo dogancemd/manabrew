@@ -18,6 +18,7 @@ import MultiplayerSealed from "@/views/MultiplayerSealed";
 import Companion from "@/views/Companion";
 import Sealed from "@/views/Sealed";
 import Winston from "@/views/Winston";
+import Jumpstart from "@/views/Jumpstart";
 import Gauntlet from "@/views/Gauntlet";
 import Settings from "@/views/Settings";
 import About from "@/views/About";
@@ -159,6 +160,14 @@ export const router = createBrowserRouter([
         element: (
           <ErrorBoundary context="Winston">
             <Winston />
+          </ErrorBoundary>
+        ),
+      },
+      {
+        path: "jumpstart",
+        element: (
+          <ErrorBoundary context="Jumpstart">
+            <Jumpstart />
           </ErrorBoundary>
         ),
       },

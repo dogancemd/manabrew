@@ -31,6 +31,7 @@ const HOST_SELECTABLE_FORMATS: GameFormat[] = [
   "Oathbreaker",
   "Draft",
   "Sealed",
+  "Jumpstart",
 ];
 const HOST_FORMAT_OPTIONS = GAME_FORMATS.filter((format) =>
   HOST_SELECTABLE_FORMATS.some((wireFormat) => wireFormat.toLowerCase() === format.id),

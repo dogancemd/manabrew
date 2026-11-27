@@ -8,6 +8,7 @@ export const ROUTES = {
   DRAFT: "/draft",
   SEALED: "/sealed",
   WINSTON: "/winston",
+  JUMPSTART: "/jumpstart",
   GAUNTLET: "/gauntlet",
   GAME: "/game",
   SEARCH: "/search",
@@ -60,6 +61,7 @@ export const FORMAT_DISPLAY: Record<string, string> = {
   historic: "Historic",
   brawl: "Brawl",
   oathbreaker: "Oathbreaker",
+  jumpstart: "Jumpstart",
 };
 
 export const LEGALITY_STYLES: Record<string, string> = {

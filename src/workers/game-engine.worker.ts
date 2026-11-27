@@ -49,6 +49,9 @@ import init, {
   limited_import_session,
   limited_get_draft_review,
   limited_auto_pick,
+  limited_list_jumpstart_sets,
+  limited_roll_jumpstart_offers,
+  limited_open_jumpstart_packs,
 } from "../wasm/wasm";
 import type { Deck } from "@/protocol/deck";
 
@@ -587,6 +590,12 @@ async function handleCommand(command: string, args?: Record<string, unknown>): P
         args?.seat as number | undefined,
         args?.cardId as string | undefined,
       );
+    case "limited_list_jumpstart_sets":
+      return limited_list_jumpstart_sets();
+    case "limited_roll_jumpstart_offers":
+      return limited_roll_jumpstart_offers(args?.request as object);
+    case "limited_open_jumpstart_packs":
+      return limited_open_jumpstart_packs(args?.request as object);
 
     default:
       throw new Error(`Unknown command: ${command}`);

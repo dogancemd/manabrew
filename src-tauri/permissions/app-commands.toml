@@ -57,4 +57,7 @@ commands.allow = [
   "limited_import_session",
   "limited_get_draft_review",
   "limited_auto_pick",
+  "limited_list_jumpstart_sets",
+  "limited_roll_jumpstart_offers",
+  "limited_open_jumpstart_packs",
 ]

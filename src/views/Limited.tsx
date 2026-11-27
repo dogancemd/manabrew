@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { ArrowRight, Hourglass, MoreHorizontal, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AppSelect, AppSelectOption } from "@/components/ui/AppSelect";
@@ -10,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LimitedModeSelector } from "@/components/limited/LimitedModeSelector";
+import { JumpstartPackPicker } from "@/components/limited/JumpstartPackPicker";
 import { LimitedSetupDialog } from "@/components/limited/LimitedSetupDialog";
 import { LimitedSetupOptions } from "@/components/limited/LimitedSetupOptions";
 import { LimitedSetConfiguration } from "@/components/limited/LimitedSetConfiguration";
@@ -20,8 +22,13 @@ import { useLimitedSetup } from "@/components/limited/useLimitedSetup";
 import { LimitedSavedSessions } from "@/components/limited/LimitedSavedSessions";
 import { TablePickerDialog } from "@/components/lobby/TablePickerDialog";
 import { usePreferencesStore } from "@/stores/usePreferencesStore";
+import { useLimitedStore } from "@/stores/useLimitedStore";
+import { useGameStore } from "@/stores/useGameStore";
+import { buildJumpstartDeck } from "@/lib/jumpstart.utils";
+import { ROUTES } from "@/lib/constants";
 import type { ReactNode } from "react";
 import type { LimitedSetupPanel } from "@/components/limited/limitedSetup.types";
+import type { JumpstartPackSelection } from "@/types/limited";
 
 interface LimitedProps {
   leadingControl?: ReactNode;
@@ -33,6 +40,10 @@ export default function Limited({ leadingControl }: LimitedProps) {
   const setup = useLimitedSetup(selection.selectedCode, selection.selectedVariant);
   const background = usePreferencesStore((state) => state.boardBackgroundId);
   const setBackground = usePreferencesStore((state) => state.setBoardBackgroundId);
+  const openJumpstartPacks = useLimitedStore((state) => state.openJumpstartPacks);
+  const startGame = useGameStore((state) => state.startGame);
+  const [launchingJumpstart, setLaunchingJumpstart] = useState(false);
+  const [jumpstartStatus, setJumpstartStatus] = useState("Opening packs…");
   const [panel, setPanel] = useState<LimitedSetupPanel | null>(null);
   const dialogTrigger = useRef<HTMLButtonElement | null>(null);
   const moreTrigger = useRef<HTMLButtonElement | null>(null);
@@ -40,8 +51,62 @@ export default function Limited({ leadingControl }: LimitedProps) {
     dialogTrigger.current = trigger;
     setPanel(next);
   };
+  const handleJumpstartComplete = useCallback(
+    async ({
+      setCode,
+      selections,
+      allowedThemes,
+    }: {
+      setCode: string;
+      selections: JumpstartPackSelection[];
+      allowedThemes?: string[];
+    }) => {
+      setLaunchingJumpstart(true);
+      setJumpstartStatus("Opening packs…");
+      try {
+        const result = await openJumpstartPacks({
+          setCode,
+          selections,
+          ...(allowedThemes ? { allowedThemes } : {}),
+          opponentCount: 1,
+        });
+        const opponentBuilt = result.opponents[0];
+        if (!opponentBuilt) {
+          throw new Error("Could not generate an opponent Jumpstart deck.");
+        }
+        setJumpstartStatus(`Shuffling ${result.player.name}…`);
+        const [humanDeck, opponentDeck] = await Promise.all([
+          buildJumpstartDeck(result.player),
+          buildJumpstartDeck(opponentBuilt),
+        ]);
+        const started = startGame(
+          "match",
+          humanDeck,
+          "jumpstart",
+          undefined,
+          [opponentDeck],
+          "Forge",
+        );
+        navigate(ROUTES.PLAY, { state: { exitTo: ROUTES.PLAY_OFFLINE_LIMITED } });
+        if (!(await started)) {
+          navigate(ROUTES.PLAY_OFFLINE_LIMITED, { replace: true });
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      } finally {
+        setLaunchingJumpstart(false);
+      }
+    },
+    [openJumpstartPacks, startGame, navigate],
+  );
   const modeTitle =
-    setup.mode === "sealed" ? "Sealed" : setup.mode === "draft" ? "Booster Draft" : "Winston Draft";
+    setup.mode === "sealed"
+      ? "Sealed"
+      : setup.mode === "draft"
+        ? "Booster Draft"
+        : setup.mode === "winston"
+          ? "Winston Draft"
+          : "Jumpstart";
   const startLabel = setup.fetchingPool
     ? "Fetching cards…"
     : setup.isStarting
@@ -116,108 +181,129 @@ export default function Limited({ leadingControl }: LimitedProps) {
             }
           />
         </header>
-        <section
-          aria-label={`${modeTitle} cards`}
-          className="min-w-0 space-y-4 pb-5 lg:-ml-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:pl-1 lg:pr-2"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-serif text-lg font-semibold">Choose cards</h2>
-            <AppSelect
-              aria-label="Card source"
-              value={setup.source}
-              onValueChange={(value) => setup.setSource(value === "custom" ? "custom" : "set")}
-              disabled={setup.busy}
-              className="w-48 max-w-full"
-            >
-              <AppSelectOption value="set">Set boosters</AppSelectOption>
-              <AppSelectOption value="custom">Cube / saved pool</AppSelectOption>
-            </AppSelect>
-          </div>
-          {setup.source === "set" ? (
-            <LimitedSetConfiguration
-              sets={selection.sets}
-              selectedCode={selection.selectedCode}
-              prefetching={selection.prefetching}
-              onSelect={selection.onSelect}
-              info={selection.info}
-              loading={selection.loading}
-              selectedVariant={selection.selectedVariant}
-              onViewCards={() =>
-                navigate(`/search?set=${encodeURIComponent(selection.selectedCode)}`)
-              }
-              disabled={setup.busy}
-            />
-          ) : (
-            <LimitedCubeSource
-              input={setup.cubeInput}
-              onInputChange={setup.setCubeInput}
-              onImport={setup.onImport}
-              onLoadFile={setup.onLoadFile}
-              cube={setup.cube}
-              busy={setup.busy}
-            />
-          )}
-          <LimitedReferenceButton
-            cards={[]}
-            setCodes={setup.source === "set" ? [selection.selectedCode] : undefined}
-            format={setup.source === "set" ? "set" : "cube"}
-          />
-          <LimitedSavedSessions
-            disabled={setup.busy || setup.pendingDraftStart !== null}
-            onResume={setup.resume}
-          />
-        </section>
-        <section
-          aria-label={`${modeTitle} options`}
-          className="min-w-0 border-t border-border/60 py-4 lg:-mx-1 lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:px-1 lg:py-0 lg:pb-4"
-        >
-          <LimitedSetupOptions
-            mode={setup.mode}
-            numBoosters={setup.numBoosters}
-            onNumBoostersChange={setup.setNumBoosters}
-            podSize={setup.podSize}
-            onPodSizeChange={setup.setPodSize}
-            winstonPacks={setup.winstonPacks}
-            onWinstonPacksChange={setup.setWinstonPacks}
-            seed={setup.seed}
-            onSeedChange={setup.setSeed}
-            picksPerPass={setup.picksPerPass}
-            onPicksPerPassChange={setup.setPicksPerPass}
-            pickSeconds={setup.pickSeconds}
-            onPickSecondsChange={setup.setPickSeconds}
-            variants={
-              setup.source === "set" && !selection.loading ? (selection.info?.variants ?? []) : []
-            }
-            selectedVariant={selection.selectedVariant}
-            onVariantChange={selection.onVariantChange}
-            disabled={setup.busy}
-          />
-        </section>
-      </div>
-      <footer className="-mx-1 max-h-[45%] shrink-0 overflow-y-auto overscroll-contain border-t border-border/60 bg-background px-1 pt-3 pb-[max(0.75rem,var(--safe-area-inset-bottom))] lg:col-start-2 lg:row-start-3 lg:max-h-[40dvh]">
-        <div className="flex flex-wrap items-center gap-3 lg:flex-col lg:items-stretch">
-          <div className="min-w-0 basis-48 flex-1 lg:basis-auto" aria-live="polite">
-            <p className="text-ui-body font-semibold break-words text-foreground">{sourceTitle}</p>
-            <p className="text-ui-meta leading-relaxed break-words text-muted-foreground">
-              {summary}
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            onClick={setup.start}
-            disabled={setup.startBlocked}
-            className="min-h-11 max-w-full shrink-0 whitespace-normal touch:min-w-11"
+        {setup.mode === "jumpstart" ? (
+          <section
+            aria-label="Jumpstart packs"
+            className="flex min-h-0 min-w-0 flex-col pb-5 lg:col-span-2 lg:row-span-2 lg:row-start-2 lg:overflow-hidden"
           >
-            {startLabel}
-            <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
-          </Button>
-        </div>
-        {!panel && setup.lastError && (
-          <p role="alert" className="mt-2 text-ui-label break-words text-destructive">
-            {setup.lastError}
-          </p>
+            <JumpstartPackPicker
+              busy={launchingJumpstart}
+              busyLabel={jumpstartStatus}
+              onComplete={(result) => void handleJumpstartComplete(result)}
+            />
+          </section>
+        ) : (
+          <>
+            <section
+              aria-label={`${modeTitle} cards`}
+              className="min-w-0 space-y-4 pb-5 lg:-ml-1 lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:pl-1 lg:pr-2"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-serif text-lg font-semibold">Choose cards</h2>
+                <AppSelect
+                  aria-label="Card source"
+                  value={setup.source}
+                  onValueChange={(value) => setup.setSource(value === "custom" ? "custom" : "set")}
+                  disabled={setup.busy}
+                  className="w-48 max-w-full"
+                >
+                  <AppSelectOption value="set">Set boosters</AppSelectOption>
+                  <AppSelectOption value="custom">Cube / saved pool</AppSelectOption>
+                </AppSelect>
+              </div>
+              {setup.source === "set" ? (
+                <LimitedSetConfiguration
+                  sets={selection.sets}
+                  selectedCode={selection.selectedCode}
+                  prefetching={selection.prefetching}
+                  onSelect={selection.onSelect}
+                  info={selection.info}
+                  loading={selection.loading}
+                  selectedVariant={selection.selectedVariant}
+                  onViewCards={() =>
+                    navigate(`/search?set=${encodeURIComponent(selection.selectedCode)}`)
+                  }
+                  disabled={setup.busy}
+                />
+              ) : (
+                <LimitedCubeSource
+                  input={setup.cubeInput}
+                  onInputChange={setup.setCubeInput}
+                  onImport={setup.onImport}
+                  onLoadFile={setup.onLoadFile}
+                  cube={setup.cube}
+                  busy={setup.busy}
+                />
+              )}
+              <LimitedReferenceButton
+                cards={[]}
+                setCodes={setup.source === "set" ? [selection.selectedCode] : undefined}
+                format={setup.source === "set" ? "set" : "cube"}
+              />
+              <LimitedSavedSessions
+                disabled={setup.busy || setup.pendingDraftStart !== null}
+                onResume={setup.resume}
+              />
+            </section>
+            <section
+              aria-label={`${modeTitle} options`}
+              className="min-w-0 border-t border-border/60 py-4 lg:-mx-1 lg:col-start-2 lg:row-start-2 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:px-1 lg:py-0 lg:pb-4"
+            >
+              <LimitedSetupOptions
+                mode={setup.mode}
+                numBoosters={setup.numBoosters}
+                onNumBoostersChange={setup.setNumBoosters}
+                podSize={setup.podSize}
+                onPodSizeChange={setup.setPodSize}
+                winstonPacks={setup.winstonPacks}
+                onWinstonPacksChange={setup.setWinstonPacks}
+                seed={setup.seed}
+                onSeedChange={setup.setSeed}
+                picksPerPass={setup.picksPerPass}
+                onPicksPerPassChange={setup.setPicksPerPass}
+                pickSeconds={setup.pickSeconds}
+                onPickSecondsChange={setup.setPickSeconds}
+                variants={
+                  setup.source === "set" && !selection.loading
+                    ? (selection.info?.variants ?? [])
+                    : []
+                }
+                selectedVariant={selection.selectedVariant}
+                onVariantChange={selection.onVariantChange}
+                disabled={setup.busy}
+              />
+            </section>
+          </>
         )}
-      </footer>
+      </div>
+      {setup.mode !== "jumpstart" && (
+        <footer className="-mx-1 max-h-[45%] shrink-0 overflow-y-auto overscroll-contain border-t border-border/60 bg-background px-1 pt-3 pb-[max(0.75rem,var(--safe-area-inset-bottom))] lg:col-start-2 lg:row-start-3 lg:max-h-[40dvh]">
+          <div className="flex flex-wrap items-center gap-3 lg:flex-col lg:items-stretch">
+            <div className="min-w-0 basis-48 flex-1 lg:basis-auto" aria-live="polite">
+              <p className="text-ui-body font-semibold break-words text-foreground">
+                {sourceTitle}
+              </p>
+              <p className="text-ui-meta leading-relaxed break-words text-muted-foreground">
+                {summary}
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              onClick={setup.start}
+              disabled={setup.startBlocked}
+              className="min-h-11 max-w-full shrink-0 whitespace-normal touch:min-w-11"
+            >
+              {startLabel}
+              <ArrowRight aria-hidden="true" className="ml-2 h-4 w-4" />
+            </Button>
+          </div>
+          {!panel && setup.lastError && (
+            <p role="alert" className="mt-2 text-ui-label break-words text-destructive">
+              {setup.lastError}
+            </p>
+          )}
+        </footer>
+      )}
       <LimitedSetupDialog
         panel={panel}
         onClose={() => setPanel(null)}

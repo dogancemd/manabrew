@@ -1744,3 +1744,183 @@ pub fn limited_auto_pick(
         serde_wasm_bindgen::to_value(&dto).map_err(|error| JsError::new(&error.to_string()))
     })
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpstartThemeDto {
+    pub set_code: String,
+    pub set_name: String,
+    pub name: String,
+    pub colors: Vec<String>,
+    pub variant_count: usize,
+    pub preview_card: Option<String>,
+    pub preview_set_code: Option<String>,
+}
+
+impl From<forge_limited::jumpstart::JumpstartTheme> for JumpstartThemeDto {
+    fn from(t: forge_limited::jumpstart::JumpstartTheme) -> Self {
+        Self {
+            set_code: t.set_code,
+            set_name: t.set_name,
+            name: t.name,
+            colors: t.colors,
+            variant_count: t.variant_count,
+            preview_card: t.preview_card,
+            preview_set_code: t.preview_set_code,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpstartSetDto {
+    pub code: String,
+    pub name: String,
+    pub themes: Vec<JumpstartThemeDto>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpstartRollOffersRequestDto {
+    pub set_code: String,
+    #[serde(default)]
+    pub exclude_themes: Option<Vec<String>>,
+    #[serde(default)]
+    pub allowed_themes: Option<Vec<String>>,
+    #[serde(default = "default_jumpstart_offer_count")]
+    pub count: usize,
+    pub seed: Option<u64>,
+}
+
+fn default_jumpstart_offer_count() -> usize {
+    3
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpstartPackSelectionDto {
+    #[serde(default)]
+    pub set_code: String,
+    pub theme_name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpstartOpenPacksRequestDto {
+    pub set_code: String,
+    pub selections: Vec<JumpstartPackSelectionDto>,
+    #[serde(default)]
+    pub allowed_themes: Option<Vec<String>>,
+    #[serde(default)]
+    pub opponent_count: usize,
+    pub seed: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpstartOpenedPackDto {
+    pub set_code: String,
+    pub theme_name: String,
+    pub variant_name: String,
+    pub colors: Vec<String>,
+    pub cards: Vec<DeckCardIdentity>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpstartBuiltDeckDto {
+    pub name: String,
+    pub packs: Vec<JumpstartOpenedPackDto>,
+    pub cards: Vec<DeckCardIdentity>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JumpstartOpenResultDto {
+    pub player: JumpstartBuiltDeckDto,
+    pub opponents: Vec<JumpstartBuiltDeckDto>,
+}
+
+fn jumpstart_built_deck_to_dto(
+    deck: forge_limited::jumpstart::JumpstartBuiltDeck,
+) -> JumpstartBuiltDeckDto {
+    let packs = deck
+        .packs
+        .into_iter()
+        .map(|p| JumpstartOpenedPackDto {
+            set_code: p.set_code,
+            theme_name: p.theme_name,
+            variant_name: p.variant_name,
+            colors: p.colors,
+            cards: p.cards.iter().map(paper_card_to_identity).collect(),
+        })
+        .collect();
+    let cards = deck.cards.iter().map(paper_card_to_identity).collect();
+    JumpstartBuiltDeckDto {
+        name: deck.name,
+        packs,
+        cards,
+    }
+}
+
+#[wasm_bindgen]
+pub fn limited_list_jumpstart_sets() -> Result<JsValue, JsError> {
+    let sets: Vec<JumpstartSetDto> = forge_limited::jumpstart::list_sets()
+        .into_iter()
+        .map(|s| JumpstartSetDto {
+            code: s.code,
+            name: s.name,
+            themes: s.themes.into_iter().map(JumpstartThemeDto::from).collect(),
+        })
+        .collect();
+    serde_wasm_bindgen::to_value(&sets).map_err(|e| JsError::new(&e.to_string()))
+}
+
+#[wasm_bindgen]
+pub fn limited_roll_jumpstart_offers(request_json: JsValue) -> Result<JsValue, JsError> {
+    let req: JumpstartRollOffersRequestDto = serde_wasm_bindgen::from_value(request_json)
+        .map_err(|e| JsError::new(&format!("invalid jumpstart roll request: {e}")))?;
+    let exclude_themes = req.exclude_themes.unwrap_or_default();
+    let allowed_themes = req.allowed_themes.unwrap_or_default();
+    let offers: Vec<JumpstartThemeDto> = forge_limited::jumpstart::roll_offers(
+        &req.set_code,
+        &exclude_themes,
+        &allowed_themes,
+        req.count,
+        req.seed,
+    )
+    .map_err(|e| JsError::new(&e))?
+    .into_iter()
+    .map(JumpstartThemeDto::from)
+    .collect();
+    serde_wasm_bindgen::to_value(&offers).map_err(|e| JsError::new(&e.to_string()))
+}
+
+#[wasm_bindgen]
+pub fn limited_open_jumpstart_packs(request_json: JsValue) -> Result<JsValue, JsError> {
+    let req: JumpstartOpenPacksRequestDto = serde_wasm_bindgen::from_value(request_json)
+        .map_err(|e| JsError::new(&format!("invalid jumpstart open request: {e}")))?;
+    let pairs: Vec<(String, String)> = req
+        .selections
+        .into_iter()
+        .map(|s| (s.set_code, s.theme_name))
+        .collect();
+    let allowed_themes = req.allowed_themes.unwrap_or_default();
+    let result = forge_limited::jumpstart::open_packs(
+        &req.set_code,
+        &pairs,
+        &allowed_themes,
+        req.opponent_count,
+        req.seed,
+    )
+    .map_err(|e| JsError::new(&e))?;
+    let dto = JumpstartOpenResultDto {
+        player: jumpstart_built_deck_to_dto(result.player),
+        opponents: result
+            .opponents
+            .into_iter()
+            .map(jumpstart_built_deck_to_dto)
+            .collect(),
+    };
+    serde_wasm_bindgen::to_value(&dto).map_err(|e| JsError::new(&e.to_string()))
+}

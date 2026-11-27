@@ -82,6 +82,7 @@ export const CLIENT_ANALYTICS_SCHEMA = {
       "companion",
       "sealed",
       "winston",
+      "jumpstart",
       "gauntlet",
       "settings",
       "about",

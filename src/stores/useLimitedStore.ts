@@ -10,6 +10,11 @@ import type {
   GauntletMatchDecks,
   GauntletOutcome,
   GauntletState,
+  JumpstartOpenPacksRequest,
+  JumpstartOpenResult,
+  JumpstartRollOffersRequest,
+  JumpstartSetInfo,
+  JumpstartThemeInfo,
   SealedPool,
   SealedSetup,
   SealedTemplateMetadata,
@@ -231,6 +236,7 @@ interface LimitedStore {
   activeWinston: WinstonState | null;
   sealedTemplates: SealedTemplateMetadata[];
   chaosThemes: ChaosTheme[];
+  jumpstartSets: JumpstartSetInfo[];
   lastImportedCube: CubeImportResult | null;
   isStarting: boolean;
   lastError: string | null;
@@ -291,6 +297,9 @@ interface LimitedStore {
     sideboard: DraftCard[],
   ) => Promise<GauntletState>;
   fetchConspiracyHooks: () => Promise<void>;
+  fetchJumpstartSets: () => Promise<JumpstartSetInfo[]>;
+  rollJumpstartOffers: (request: JumpstartRollOffersRequest) => Promise<JumpstartThemeInfo[]>;
+  openJumpstartPacks: (request: JumpstartOpenPacksRequest) => Promise<JumpstartOpenResult>;
 
   clearActive: () => void;
 }
@@ -303,6 +312,7 @@ export const useLimitedStore = create<LimitedStore>((set) => ({
   conspiracyHooks: [],
   sealedTemplates: [],
   chaosThemes: [],
+  jumpstartSets: [],
   lastImportedCube: null,
   isStarting: false,
   lastError: null,
@@ -578,6 +588,20 @@ export const useLimitedStore = create<LimitedStore>((set) => ({
     } catch (err) {
       set({ lastError: String(err) });
     }
+  },
+
+  fetchJumpstartSets: async () => {
+    const sets = await invoke<JumpstartSetInfo[]>("limited_list_jumpstart_sets");
+    set({ jumpstartSets: sets, lastError: null });
+    return sets;
+  },
+
+  rollJumpstartOffers: async (request) => {
+    return invoke<JumpstartThemeInfo[]>("limited_roll_jumpstart_offers", { request });
+  },
+
+  openJumpstartPacks: async (request) => {
+    return invoke<JumpstartOpenResult>("limited_open_jumpstart_packs", { request });
   },
 
   clearActive: () => {

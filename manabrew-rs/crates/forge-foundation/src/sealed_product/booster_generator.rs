@@ -91,7 +91,15 @@ impl BoosterGenerator {
 
             let sheet = Self::make_sheet(&slot_type, pool);
             let take = num_cards.max(0) as usize;
-            let mut picks = sheet.random(take, true, rng);
+            let mut picks = if slot_type.to_ascii_lowercase().contains("wholesheet(") {
+                let mut all = Vec::new();
+                for _ in 0..take {
+                    all.extend(sheet.to_flat_list());
+                }
+                all
+            } else {
+                sheet.random(take, true, rng)
+            };
             if convert_card_foil {
                 for c in &mut picks {
                     *c = c.with_foil();

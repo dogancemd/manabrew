@@ -573,6 +573,7 @@ pub enum GameFormat {
     Oathbreaker,
     Draft,
     Sealed,
+    Jumpstart,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default, TS)]

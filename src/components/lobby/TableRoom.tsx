@@ -265,7 +265,10 @@ export function TableRoom({
               className="w-full min-w-0 sm:w-auto sm:max-w-sm"
             >
               <LibraryBig />
-              <span className="truncate">{myPlayer?.selected_deck_name ?? "Choose deck"}</span>
+              <span className="truncate">
+                {myPlayer?.selected_deck_name ??
+                  (room.format === "Jumpstart" ? "Pick Jumpstart packs" : "Choose deck")}
+              </span>
             </Button>
           ) : (
             <div className="min-w-0 sm:flex-1">

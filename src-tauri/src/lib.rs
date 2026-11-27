@@ -140,6 +140,9 @@ pub fn run() {
             limited_commands::limited_import_session,
             limited_commands::limited_get_draft_review,
             limited_commands::limited_auto_pick,
+            limited_commands::limited_list_jumpstart_sets,
+            limited_commands::limited_roll_jumpstart_offers,
+            limited_commands::limited_open_jumpstart_packs,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

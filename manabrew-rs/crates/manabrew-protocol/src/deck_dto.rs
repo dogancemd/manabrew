@@ -425,6 +425,7 @@ pub enum DeckFormat {
     Oathbreaker,
     Draft,
     Sealed,
+    Jumpstart,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]

@@ -14,6 +14,7 @@ pub mod full_deck_colors;
 pub mod gauntlet_mini;
 pub mod i_booster_draft;
 pub mod i_draft_log;
+pub mod jumpstart;
 pub mod limited_agent;
 pub mod limited_deck_builder;
 pub mod limited_deck_evaluator;

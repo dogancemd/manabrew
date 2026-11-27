@@ -864,7 +864,8 @@ fn launch_game(room: &mut Room) -> StartedGame {
         | GameFormat::Premodern
         | GameFormat::Oathbreaker
         | GameFormat::Draft
-        | GameFormat::Sealed => 20,
+        | GameFormat::Sealed
+        | GameFormat::Jumpstart => 20,
         GameFormat::Any => unreachable!("Any resolved to concrete format before launch"),
     };
     let player_order = room.player_usernames();

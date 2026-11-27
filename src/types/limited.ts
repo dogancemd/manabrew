@@ -204,3 +204,59 @@ export interface ConspiracyHook {
   flagName: string;
   description: string;
 }
+
+export interface JumpstartThemeInfo {
+  setCode: string;
+  setName: string;
+  name: string;
+  colors: string[];
+  variantCount: number;
+  previewCard: string | null;
+  previewSetCode: string | null;
+}
+
+export interface JumpstartSetInfo {
+  code: string;
+  name: string;
+  themes: JumpstartThemeInfo[];
+}
+
+export interface JumpstartRollOffersRequest {
+  setCode: string;
+  excludeThemes?: string[];
+  allowedThemes?: string[];
+  count?: number;
+  seed?: number;
+}
+
+export interface JumpstartPackSelection {
+  setCode: string;
+  themeName: string;
+}
+
+export interface JumpstartOpenPacksRequest {
+  setCode: string;
+  selections: JumpstartPackSelection[];
+  allowedThemes?: string[];
+  opponentCount?: number;
+  seed?: number;
+}
+
+export interface JumpstartOpenedPack {
+  setCode: string;
+  themeName: string;
+  variantName: string;
+  colors: string[];
+  cards: DraftCard[];
+}
+
+export interface JumpstartBuiltDeck {
+  name: string;
+  packs: JumpstartOpenedPack[];
+  cards: DraftCard[];
+}
+
+export interface JumpstartOpenResult {
+  player: JumpstartBuiltDeck;
+  opponents: JumpstartBuiltDeck[];
+}

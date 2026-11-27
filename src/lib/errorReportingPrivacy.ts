@@ -63,6 +63,7 @@ export const ROUTES: Record<string, true> = {
   companion: true,
   sealed: true,
   winston: true,
+  jumpstart: true,
   gauntlet: true,
   auth: true,
   settings: true,
