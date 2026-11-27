@@ -10,13 +10,136 @@ interface JumpstartThemeCardProps {
   selected?: boolean;
   disabled?: boolean;
   showSetCode?: boolean;
-  onSelect: (theme: JumpstartThemeInfo) => void;
+  onSelect?: (theme: JumpstartThemeInfo) => void;
 }
 
-function rarityLabel(variantCount: number): string {
-  if (variantCount <= 1) return "Mythic";
+const THEME_RARITY_SETS = new Set(["JMP", "J22", "J25"]);
+
+const THEME_RARITIES: Partial<Record<string, Record<string, string[]>>> = {
+  MSH: {
+    Common: [
+      "agents of s.h.i.e.l.d.",
+      "analyzed",
+      "animal",
+      "boosted",
+      "caretakers",
+      "conniving",
+      "counterargument",
+      "geniuses",
+      "hydra",
+      "iron man",
+      "masters of evil",
+      "rampaging",
+      "returned",
+      "speedy",
+      "street level villains",
+      "thor",
+      "towering",
+      "wakanda",
+      "wild",
+      "young avengers",
+    ],
+    Rare: [
+      "armed",
+      "atlantis",
+      "battalion",
+      "blink",
+      "equipped",
+      "fearless",
+      "great lakes avengers",
+      "heroes for hire",
+      "incredible",
+      "lethal",
+      "mayhem",
+      "precise",
+      "pym particles",
+      "soaring",
+      "spider-verse",
+      "thunderbolts",
+      "trained",
+      "uncanny",
+      "vehicles",
+      "web-slinging",
+    ],
+    "Mythic Rare": [
+      "doom",
+      "fantastic",
+      "kang dynasty",
+      "marvelous",
+      "runaways",
+      "savage lands",
+      "scarlet",
+      "squadron",
+      "tenacious",
+      "tricksters",
+      "ultron",
+    ],
+  },
+  TLA: {
+    Common: [
+      "adept",
+      "alliance",
+      "bounty hunter",
+      "earth kingdom",
+      "earth rumble",
+      "earthbending",
+      "firebending",
+      "gliding",
+      "hei bai",
+      "hunting",
+      "insurgent",
+      "learning",
+      "lessons",
+      "powerful",
+      "rebelling",
+      "reinforced",
+      "relentless",
+      "soaring",
+      "sparky sparky",
+      "wise",
+    ],
+    Rare: [
+      "adaptive",
+      "airbending",
+      "at the zoo",
+      "bad advice",
+      "bumi",
+      "cabbages",
+      "fire nation",
+      "freedom fighters",
+      "iroh",
+      "musicians",
+      "nightmares",
+      "siege engines",
+      "spirit",
+      "underwater",
+      "warriors",
+    ],
+    "Mythic Rare": [
+      "aang",
+      "azula",
+      "katara",
+      "kyoshi",
+      "librarian",
+      "ozai",
+      "roku",
+      "shrines",
+      "swordmaster",
+      "toph",
+      "zuko",
+    ],
+  },
+};
+
+function themeRarity({ setCode, name, variantCount }: JumpstartThemeInfo): string | undefined {
+  const rarities = THEME_RARITIES[setCode];
+  if (rarities) {
+    return Object.entries(rarities).find(([, themes]) => themes.includes(name.toLowerCase()))?.[0];
+  }
+  if (!THEME_RARITY_SETS.has(setCode)) return;
+  if (variantCount === 1) return "Mythic Rare";
   if (variantCount === 2) return "Rare";
-  return "Common";
+  if (variantCount === 4) return "Common";
 }
 
 const LOCAL_THEME_IMAGE_SETS = new Set([
@@ -60,11 +183,13 @@ export function JumpstartThemeCard({
     localUrl && !localFailed ? localUrl : (preview?.uris.art_crop ?? preview?.uris.normal ?? null);
   const manaCost = theme.colors.map((c) => `{${c}}`).join("");
 
+  const badge =
+    themeRarity(theme) ?? `${theme.variantCount} variant${theme.variantCount === 1 ? "" : "s"}`;
+  const Card = onSelect ? "button" : "div";
+
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={() => onSelect(theme)}
+    <Card
+      {...(onSelect && { type: "button", disabled, onClick: () => onSelect(theme) })}
       className={cn(
         "group relative flex flex-col overflow-hidden rounded-lg border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
         selected
@@ -90,7 +215,7 @@ export function JumpstartThemeCard({
           </div>
         )}
         <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-background/85 px-2 py-0.5 text-ui-caption font-medium text-foreground">
-          {rarityLabel(theme.variantCount)}
+          {badge}
         </div>
         {selected && (
           <div className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-selection-border text-primary-foreground">
@@ -106,10 +231,7 @@ export function JumpstartThemeCard({
           {manaCost && <ManaSymbols cost={manaCost} size="sm" className="shrink-0" />}
         </div>
         <div className="flex items-center justify-between gap-2 text-ui-meta text-muted-foreground">
-          <span className="truncate">
-            {theme.previewCard ??
-              `${theme.variantCount} variant${theme.variantCount === 1 ? "" : "s"}`}
-          </span>
+          <span className="truncate">{theme.previewCard}</span>
           {showSetCode && (
             <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-ui-caption font-medium text-foreground">
               {theme.setCode}
@@ -117,6 +239,6 @@ export function JumpstartThemeCard({
           )}
         </div>
       </div>
-    </button>
+    </Card>
   );
 }

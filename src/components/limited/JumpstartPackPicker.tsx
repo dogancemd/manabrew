@@ -43,6 +43,9 @@ export function JumpstartPackPicker({
   const [setCode, setSetCode] = useState<string>(initialSetCode ?? "");
   const [pickMode, setPickMode] = useState<JumpstartPickMode>(initialPickMode);
   const [firstPack, setFirstPack] = useState<JumpstartThemeInfo | null>(null);
+  const [randomPacks, setRandomPacks] = useState<[JumpstartThemeInfo, JumpstartThemeInfo] | null>(
+    null,
+  );
   const [offers, setOffers] = useState<JumpstartThemeInfo[]>([]);
   const [rolling, setRolling] = useState(false);
   const [search, setSearch] = useState("");
@@ -141,12 +144,14 @@ export function JumpstartPackPicker({
   }, [allThemesForSet, allowedKeys, search, colorFilter]);
 
   const handleSetChange = (nextCode: string) => {
+    setRandomPacks(null);
     setSetCode(nextCode);
     setFirstPack(null);
     setAllowedKeys(null);
   };
 
   const handleApplyRestrictions = (nextKeys: Set<string> | null) => {
+    setRandomPacks(null);
     setAllowedKeys(nextKeys);
     if (firstPack && nextKeys && !nextKeys.has(jumpstartThemeKey(firstPack))) {
       setFirstPack(null);
@@ -180,22 +185,14 @@ export function JumpstartPackPicker({
   const handleRandomizeBoth = async () => {
     if (busy || rolling || !setCode) return;
     setRolling(true);
+    setLoadError(null);
     try {
-      const rolled = await rollJumpstartOffers({
+      const [first, second] = await rollJumpstartOffers({
         setCode,
         ...(allowedThemesList ? { allowedThemes: allowedThemesList } : {}),
         count: 2,
       });
-      if (rolled.length >= 2) {
-        onComplete({
-          setCode,
-          selections: [
-            { setCode: rolled[0].setCode, themeName: rolled[0].name },
-            { setCode: rolled[1].setCode, themeName: rolled[1].name },
-          ],
-          allowedThemes: allowedThemesList,
-        });
-      }
+      if (first && second) setRandomPacks([first, second]);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -244,8 +241,11 @@ export function JumpstartPackPicker({
         <div className="inline-flex rounded-md border border-border bg-muted/30 p-0.5">
           <button
             type="button"
-            disabled={busy}
-            onClick={() => setPickMode("classic")}
+            disabled={busy || rolling}
+            onClick={() => {
+              setRandomPacks(null);
+              setPickMode("classic");
+            }}
             className={cn(
               "rounded px-3 py-1.5 text-ui-label font-medium transition-colors",
               pickMode === "classic"
@@ -257,8 +257,11 @@ export function JumpstartPackPicker({
           </button>
           <button
             type="button"
-            disabled={busy}
-            onClick={() => setPickMode("choose")}
+            disabled={busy || rolling}
+            onClick={() => {
+              setRandomPacks(null);
+              setPickMode("choose");
+            }}
             className={cn(
               "rounded px-3 py-1.5 text-ui-label font-medium transition-colors",
               pickMode === "choose"
@@ -295,41 +298,45 @@ export function JumpstartPackPicker({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
-        <div className="flex flex-wrap items-center gap-2 text-ui-label">
-          <span className="font-semibold text-foreground">
-            {firstPack ? "Step 2 of 2: Pick your second pack" : "Step 1 of 2: Pick your first pack"}
-          </span>
-          {firstPack && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-selection-border bg-selection px-2.5 py-0.5 text-ui-meta font-medium text-selection-foreground">
-              Pack 1: {firstPack.name}
-              <button
-                type="button"
-                aria-label="Clear first pack"
-                disabled={busy}
-                onClick={() => setFirstPack(null)}
-                className="ml-0.5 rounded-full p-0.5 hover:bg-muted/50"
-              >
-                <X className="h-3 w-3" />
-              </button>
+      {!randomPacks && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-2 text-ui-label">
+            <span className="font-semibold text-foreground">
+              {firstPack
+                ? "Step 2 of 2: Pick your second pack"
+                : "Step 1 of 2: Pick your first pack"}
             </span>
+            {firstPack && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-selection-border bg-selection px-2.5 py-0.5 text-ui-meta font-medium text-selection-foreground">
+                Pack 1: {firstPack.name}
+                <button
+                  type="button"
+                  aria-label="Clear first pack"
+                  disabled={busy}
+                  onClick={() => setFirstPack(null)}
+                  className="ml-0.5 rounded-full p-0.5 hover:bg-muted/50"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+          </div>
+          {pickMode === "classic" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy || rolling}
+              onClick={() =>
+                void rollOffers(setCode, firstPack ? [firstPack.name] : [], allowedThemesList)
+              }
+              className="gap-1.5"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", rolling && "animate-spin")} />
+              Reroll
+            </Button>
           )}
         </div>
-        {pickMode === "classic" && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy || rolling}
-            onClick={() =>
-              void rollOffers(setCode, firstPack ? [firstPack.name] : [], allowedThemesList)
-            }
-            className="gap-1.5"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", rolling && "animate-spin")} />
-            Reroll
-          </Button>
-        )}
-      </div>
+      )}
 
       {loadError && (
         <p className="text-ui-meta text-destructive" role="alert">
@@ -341,6 +348,38 @@ export function JumpstartPackPicker({
         <div className="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
           <p className="text-ui-body font-medium text-foreground">{busyLabel}</p>
+        </div>
+      ) : randomPacks ? (
+        <div className="flex min-h-0 flex-1 flex-col gap-3">
+          <h3 className="text-ui-label font-semibold">Your Jumpstart packs</h3>
+          <div className="min-h-0 overflow-y-auto pr-1" aria-live="polite">
+            <div className="grid auto-rows-max content-start grid-cols-1 gap-3 pb-2 sm:grid-cols-2">
+              {randomPacks.map((pack) => (
+                <JumpstartThemeCard
+                  key={jumpstartThemeKey(pack)}
+                  theme={pack}
+                  showSetCode={showSetBadges}
+                />
+              ))}
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            className="self-start"
+            disabled={rolling}
+            onClick={() =>
+              onComplete({
+                setCode,
+                selections: randomPacks.map((pack) => ({
+                  setCode: pack.setCode,
+                  themeName: pack.name,
+                })),
+                allowedThemes: allowedThemesList,
+              })
+            }
+          >
+            Use these packs
+          </Button>
         </div>
       ) : pickMode === "classic" ? (
         <div className="min-h-0 flex-1 overflow-y-auto pr-1">
